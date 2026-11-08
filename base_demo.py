@@ -8,7 +8,7 @@ from parameters import SceneParameters, Angles
 from scene_creator import create_scene, reset_scene
 from own_physics import calculate_force, _contact_point_velocity
 
-MAX_FRAMES = 20000
+MAX_FRAMES = 2000
 
 REST_LINEAR_DAMPING = 10.0  # N·s/m  — opposes linear velocity while in contact
 REST_ANGULAR_DAMPING = 1.2  # N·m·s/rad — opposes angular velocity while in contact
@@ -102,6 +102,9 @@ def main():
     frame = 0
     while frame < MAX_FRAMES:
         p.stepSimulation()
+        # stepSimulation() detects contacts before it integrates, so refresh them
+        # at the post-step pose, like own_physics.main does.
+        p.performCollisionDetection()
         direction = np.array(p.getBasePositionAndOrientation(plane_id)[0]) - np.array(
         p.getBasePositionAndOrientation(cube_id)[0])
         normal_direction = direction / np.linalg.norm(direction)

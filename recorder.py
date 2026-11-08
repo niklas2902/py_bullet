@@ -37,6 +37,7 @@ def create_transform_data(p, pos, quat, scale):
         }
     }
 
+
 def to_vector(list_vector):
     output = {}
 
@@ -45,18 +46,21 @@ def to_vector(list_vector):
     return output
 
 
-def record_collision(p, collision_data: list[Any], collision_points: list[Any], 
-                     contact_points_A, contact_points_B, frame: int,
-                    objectA_id, objectB_id):
-    from own_physics import calculate_force, _contact_point_velocity
-    assert(len(contact_points_A) == len(contact_points_B))
+def record_collision(p, collision_data: list[Any], collision_points: list[Any],
+                     contact_points_A, contact_points_B, forces_A, frame: int,
+                     objectA_id, objectB_id):
+    """
+    forces_A: per-contact forces on A exactly as they are applied in the simulation
+    (see own_physics.compute_contact_forces), one entry per contact in contact_points_A.
+    """
+    assert (len(contact_points_A) == len(contact_points_B))
+    assert (len(forces_A) == len(contact_points_A))
     # Get global poses (world frame)
     objectA_pos, objectA_quat = p.getBasePositionAndOrientation(objectA_id)
     objectB_pos, objectB_quat = p.getBasePositionAndOrientation(objectB_id)
 
-    # Get velocities
+    # Get velocities (same post-step velocity that was used to compute forces_A)
     linear_velA, angular_velA = p.getBaseVelocity(objectA_id)
-    linear_velB, angular_velB = p.getBaseVelocity(objectB_id)
 
     # Convert quaternions to Euler angles for easier understanding
     objectA_euler = p.getEulerFromQuaternion(objectA_quat)
@@ -100,18 +104,21 @@ def record_collision(p, collision_data: list[Any], collision_points: list[Any],
             contact_pos_on_selfB[2] - objectB_pos[2],
         ]
 
-        v_contactA = _contact_point_velocity(objectA_id, contact_pos_on_selfA, linear_velA, angular_velA)
-        forceA = calculate_force(contact_normalA, contactA[8], objectA_id, v_contactA.tolist())
+        forceA = forces_A[collision_point_index]
         if list(forceA) == [0.0, 0.0, 0.0]:
             return
-        v_contactB = _contact_point_velocity(objectB_id, contact_pos_on_selfB, linear_velB, angular_velB)
-        forceB = calculate_force(contact_normalB, contactB[8], objectB_id, v_contactB.tolist())
 
         points.append({
             "contact_position_world": {
                 "x": float(contact_pos_on_selfA[0]),
                 "y": float(contact_pos_on_selfA[1]),
                 "z": float(contact_pos_on_selfA[2]),
+            },
+            # Same point on A, measured from B's position (like relative_position_A_to_B)
+            "contact_position_relative_to_B": {
+                "x": float(contact_pos_on_selfA[0] - objectB_pos[0]),
+                "y": float(contact_pos_on_selfA[1] - objectB_pos[1]),
+                "z": float(contact_pos_on_selfA[2] - objectB_pos[2]),
             },
             "forceA": {
                 "x": float(forceA[0]),
@@ -240,13 +247,14 @@ def record_collision(p, collision_data: list[Any], collision_points: list[Any],
 
     collision_points.append(collision_point_entry)
 
-def record_collision_empty(p, objectA_id: int, objectB_id:int, empty_collision_points:list[Any]):
+
+def record_collision_empty(p, objectA_id: int, objectB_id: int, empty_collision_points: list[Any]):
     # Get current state after collision
     posA, quatA = p.getBasePositionAndOrientation(objectA_id)
     posB, quatB = p.getBasePositionAndOrientation(objectB_id)
 
-    collision_point_entry={}
-    
+    collision_point_entry = {}
+
     # Calculate relative position (cube relative to plane)
     relative_pos = [
         posA[0] - posB[0],
@@ -258,23 +266,20 @@ def record_collision_empty(p, objectA_id: int, objectB_id:int, empty_collision_p
     inv_plane_quat = p.invertTransform([0, 0, 0], quatB)[1]
     relative_quat = p.multiplyTransforms([0, 0, 0], inv_plane_quat,
                                          [0, 0, 0], quatA)[1]
-    
+
     relative_euler = p.getEulerFromQuaternion(relative_quat)
     A_euler = p.getEulerFromQuaternion(quatA)
     B_euler = p.getEulerFromQuaternion(quatB)
 
-
     linear_velA, angular_velA = p.getBaseVelocity(objectA_id)
     linear_velB, angular_velB = p.getBaseVelocity(objectB_id)
-
-
 
     collision_point_entry["A_position"] = {
         "x": float(posA[0]),
         "y": float(posA[1]),
         "z": float(posA[2])
     }
-    
+
     collision_point_entry["B_position"] = {
         "x": float(posB[0]),
         "y": float(posB[1]),

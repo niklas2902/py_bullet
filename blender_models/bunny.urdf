@@ -4,28 +4,39 @@
     Dynamic bunny for PyBullet.
 
     GEOMETRY:
-    Mesh is uniformly scaled by 1/1.6208 ≈ 0.617 so the largest extent is 1 m
-    (matches a unit cube's bbox). The visual/collision <origin> is set to
-    -scale*COM, where COM is the bunny's true volumetric center of mass
-    computed via signed-tetrahedron integration (NOT the bbox center).
+    bunny.obj and bunny_collision.obj are stored in the body frame, so the
+    visual/collision <origin> is zero and the mesh scale is 1. An .obj vertex v
+    is at  R @ v + p  in the world, with (p, R) from p.getBasePositionAndOrientation.
 
-      Mesh-local COM: (-0.1960, 0.5863, 0.1937)
-      Bbox center:    (-0.1490, 0.8314, 0.0733)
+    The meshes were baked from the original export with
+        v_body = 0.6170 * v_original + (0.120909, -0.361722, -0.119527)
+    i.e. uniformly scaled by 1/1.6208 ~= 0.617 so the largest extent is 1 m (fits in
+    a unit cube), and shifted so the true volumetric center of mass is at the origin.
+    The COM was computed via signed-tetrahedron integration (original-export
+    coordinates: (-0.1960, 0.5863, 0.1937)), NOT the bbox center, so the bounding
+    box is not centered on the origin:
+      extents 0.996 x 1.000 x 0.760 m,  min (-0.469, -0.349, -0.455),  max (0.527, 0.651, 0.306)
+    The origin must be the COM: PyBullet reports the COM as the base position.
 
     MASS: 1 kg (matches a unit cube of unit density).
 
     INERTIA: True inertia tensor of the bunny shape, computed via the same
-    tetrahedron integration (Mirtich 1996), expressed about the COM, then
-    rescaled so the body has mass=1 kg and the mesh-scale s=0.617 is applied
-    (inertia scales as s^2 at fixed mass). Off-diagonals are non-zero because
-    the bunny's principal axes are not aligned with x/y/z.
+    tetrahedron integration (Mirtich 1996), expressed about the COM in the link
+    frame, rescaled to mass = 1 kg at the 0.617 mesh scale (inertia scales as s^2
+    at fixed mass). Off-diagonals are non-zero because the bunny's principal axes
+    are not aligned with x/y/z.
 
-    Principal moments: (0.044, 0.082, 0.092) kg·m²
+    Principal moments: (0.044, 0.082, 0.092) kg*m^2
     Compare unit-cube inertia: 0.167 on the diagonal, zero off-diagonals.
-    The bunny's diagonals are smaller because its mass is more centrally
-    concentrated than a cube with the same bbox.
 
-    COLLISION: bunny_collision.obj — CoACD convex decomposition, 50 hulls.
+    PyBullet only uses this tensor when loaded with flags=p.URDF_USE_INERTIA_FROM_FILE.
+    With that flag it diagonalizes the tensor and the base frame becomes the
+    principal-axes frame, so getBasePositionAndOrientation would no longer be the
+    mesh frame. scene_creator.py loads without the flag; PyBullet then derives the
+    inertia from the collision shape instead.
+
+    COLLISION: bunny_collision.obj - CoACD convex decomposition, 49 hulls,
+    one "o" block per hull.
   -->
   <link name="bunny">
     <inertial>
@@ -37,9 +48,9 @@
     </inertial>
 
     <visual>
-      <origin xyz="0.120909 -0.361722 -0.119527" rpy="0 0 0"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="bunny.obj" scale="0.6170 0.6170 0.6170"/>
+        <mesh filename="bunny.obj" scale="1 1 1"/>
       </geometry>
       <material name="bunny_color">
         <color rgba="0.85 0.75 0.65 1.0"/>
@@ -47,9 +58,9 @@
     </visual>
 
     <collision>
-      <origin xyz="0.120909 -0.361722 -0.119527" rpy="0 0 0"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename="bunny_collision.obj" scale="0.6170 0.6170 0.6170"/>
+        <mesh filename="bunny_collision.obj" scale="1 1 1"/>
       </geometry>
     </collision>
   </link>

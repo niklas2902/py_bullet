@@ -8,6 +8,9 @@ import pybullet_data
 from parameters import SceneParameters
 from utils import get_global_vertex_positions
 
+SPAWN_GAP = 0.01  # gap between bunny and suzanne's exact mesh at spawn (m)
+_suzanne_hull_probe = None  # set by create_scene
+
 
 def create_scene(p, should_use_gravity: bool = False, parameters:SceneParameters = SceneParameters()) -> Any:
     p.setAdditionalSearchPath(pybullet_data.getDataPath())
@@ -17,10 +20,16 @@ def create_scene(p, should_use_gravity: bool = False, parameters:SceneParameters
 
     # Load plane
     plane_id = p.loadURDF(
-        "/home/niklas/Documents/privat/repositories/py_bullet/blender_models/suzanne.urdf",
-        basePosition=[0, 0, 0.5],
+        "/home/niklas/Documents/privat/repositories/py_bullet/blender_models/spot.urdf",
+        basePosition=[0, 0, 0],
         baseOrientation=random_quaternion()
     )
+    # Body-less copy of suzanne's convex hulls, only used for fast closest-point
+    # queries when placing the bunny (see random_rotation_and_position).
+    global _suzanne_hull_probe
+    _suzanne_hull_probe = p.createCollisionShape(
+        p.GEOM_MESH,
+        fileName="/home/niklas/Documents/privat/repositories/py_bullet/blender_models/spot_collision.obj")
 
 
     # Make the plane bouncy
@@ -79,6 +88,11 @@ def reset_scene(p, cube_id,  plane_id, should_use_gravity: bool, parameters: Sce
     else:
         p.setGravity(0, 0, 0)
 
+    # New collider orientation every run (create_scene only sets it once).
+    # Must happen before the cube is placed next to it.
+    collider_pos, _ = p.getBasePositionAndOrientation(plane_id)
+    p.resetBasePositionAndOrientation(plane_id, collider_pos, random_quaternion())
+
     random_rotation_and_position(cube_id, plane_id, p, parameters)
 
     spawn_point, _ = p.getBasePositionAndOrientation(cube_id)
@@ -115,14 +129,23 @@ def random_rotation_and_position(cube_id, plane_id, p, parameters:SceneParameter
                                         math.radians(parameters.rotation_parts[1] / parameters.rotation_fidelity * 360. + parameters.offset ),
                                         math.radians(parameters.rotation_parts[2] / parameters.rotation_fidelity * 360. + parameters.offset)])
     p.resetBasePositionAndOrientation(cube_id, pos, rot)
-    pts = p.getClosestPoints(bodyA=cube_id, bodyB=plane_id, distance=10)
-    nearest = min(pts, key=lambda c: c[8]) if pts else None
-    dist = (np.array(nearest[6]) - np.array(nearest[5]))
-    normalized_dist = dist / np.linalg.norm(dist) # normalized(dist)
-    if parameters.random_rotation:
-        p.resetBasePositionAndOrientation(cube_id, np.array(pos) + dist - normalized_dist * 0.001, rot)
-    else:
-        p.resetBasePositionAndOrientation(cube_id, np.array(pos) + dist - normalized_dist * 0.001, rot)
+    _move_to_gap(p, cube_id, _closest_point_on_hulls(p, cube_id, plane_id), SPAWN_GAP)
+
+
+def _closest_point_on_hulls(p, cube_id, plane_id):
+    plane_pos, plane_rot = p.getBasePositionAndOrientation(plane_id)
+    pts = p.getClosestPoints(bodyA=cube_id, bodyB=-1, distance=10,
+                             collisionShapeB=_suzanne_hull_probe,
+                             collisionShapePositionB=plane_pos,
+                             collisionShapeOrientationB=plane_rot)
+    val = min(pts, key=lambda c: c[8])
+    return val
+
+
+def _move_to_gap(p, cube_id, nearest, gap):
+    pos, rot = p.getBasePositionAndOrientation(cube_id)
+    dist = np.array(nearest[6]) - np.array(nearest[5])
+    p.resetBasePositionAndOrientation(cube_id, np.array(pos) + dist - normalized(dist) * gap, rot)
 
 
 def get_min_z(global_vertex_positions):

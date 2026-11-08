@@ -1,0 +1,72 @@
+<?xml version="1.0"?>
+<robot name="suzanne">
+  <!--
+    Dynamic Suzanne for PyBullet (same conventions as bunny.urdf).
+
+    GEOMETRY:
+    suzanne.obj and suzanne_collision.obj are stored in the body frame, so the
+    visual/collision <origin> is zero and the mesh scale is 1. An .obj vertex v
+    is at  R @ v + p  in the world, with (p, R) from p.getBasePositionAndOrientation.
+
+    The meshes were baked from the Blender export with
+        v_body = 0.3770924 * v_blender + (0.000000, -0.083223, -0.017163)
+    i.e. uniformly scaled by 1/2.65187 so the largest extent (ear to ear, x) is 1 m
+    (fits in a unit cube), and shifted so the true volumetric center of mass is at
+    the origin (Blender coordinates of the COM: (0.0000, 0.2207, 0.0455)). Mesh axes
+    kept as exported from Blender (y up, face toward +z). The bbox is not centered:
+      extents 1.000 x 0.720 x 0.604 m,  min (-0.500, -0.449, -0.311),  max (0.500, 0.271, 0.293)
+    suzanne.blend is NOT transformed: a fresh export from it needs the mapping above.
+
+    SOLID MODEL:
+    The Blender mesh is not closed: the head has two eye-socket holes and the eyes are
+    open-backed domes. For the mass properties, all four boundary loops were capped and the
+    head and eyes were boolean-unioned (manifold3d) into one watertight solid, so the eye
+    region is counted once. Raw-unit volume 1.982607.
+
+    MASS: 1 kg, uniform density.
+
+    INERTIA: about the COM, in the link frame. Signed-tetrahedron integration (Mirtich 1996)
+    on the watertight solid, rescaled to m = 1 kg and mesh scale s (inertia ~ s^2 at fixed mass).
+    Cross-checked against a winding-number grid integration of the ORIGINAL open mesh
+    (no capping, no boolean): volume and all tensor entries agree to < 0.01 %.
+    ixy = ixz = 0 by the mesh's left/right mirror symmetry. iyz != 0: the principal axes
+    are rotated 36.2 deg about x relative to the mesh axes.
+
+    Principal moments: (0.0358, 0.0381, 0.0465) kg*m^2
+
+    PyBullet only uses this tensor when loaded with flags=p.URDF_USE_INERTIA_FROM_FILE.
+    With that flag it diagonalizes the tensor and the base frame becomes the
+    principal-axes frame (36.2 deg about x), so getBasePositionAndOrientation would no
+    longer be the mesh frame. scene_creator.py loads without the flag; PyBullet then
+    derives the inertia from the collision shape instead.
+
+    COLLISION: suzanne_collision.obj - CoACD convex decomposition (threshold 0.03), 50 hulls,
+    one "o" block per hull. Hulls exceed the solid volume by 2.4 %.
+  -->
+  <link name="suzanne">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="1.0"/>
+      <inertia ixx="0.03814392" ixy="0.00000000" ixz="0.00000000"
+               iyy="0.04277184" iyz="0.00512584"
+               izz="0.03952438"/>
+    </inertial>
+
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="suzanne.obj" scale="1 1 1"/>
+      </geometry>
+      <material name="suzanne_color">
+        <color rgba="0.80 0.62 0.45 1.0"/>
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="suzanne_collision.obj" scale="1 1 1"/>
+      </geometry>
+    </collision>
+  </link>
+</robot>
