@@ -1,12 +1,15 @@
 import math
 import random
 import time
+from typing import NamedTuple
 
-import pybullet as p
+import matplotlib.pyplot as plt
 import numpy as np
+import pybullet as p
+
+from own_physics import calculate_force, _contact_point_velocity
 from parameters import SceneParameters, Angles
 from scene_creator import create_scene, reset_scene
-from own_physics import calculate_force, _contact_point_velocity
 
 MAX_FRAMES = 2000
 
@@ -14,6 +17,24 @@ REST_LINEAR_DAMPING = 10.0  # N·s/m  — opposes linear velocity while in conta
 REST_ANGULAR_DAMPING = 1.2  # N·m·s/rad — opposes angular velocity while in contact
 FORCE_CLAMPING_START = 9.9
 TORQUE_CLAMPING_START = 0.1
+
+class Vector(NamedTuple):
+    x: float
+    y:float
+    z: float
+
+positions:list[Vector] = []
+
+
+def plot_points(positions):
+    fig = plt.figure()
+    plt.xlabel('Width')
+    plt.ylabel('Height')
+    ax = fig.gca()
+    z_positions = [pos.z for pos in positions]
+    ax.plot(z_positions)
+    plt.grid()
+    plt.show()
 
 def apply_impulse_predictor(cube_id, current_linear_vel, current_angular_vel, contact_points):
     """
@@ -109,10 +130,10 @@ def main():
         p.getBasePositionAndOrientation(cube_id)[0])
         normal_direction = direction / np.linalg.norm(direction)
         com_world, _ = p.getBasePositionAndOrientation(cube_id)
-        #p.applyExternalForce(cube_id, -1,
-        #                     forceObj=3 * normal_direction,
-        #                     posObj=com_world,
-        #                     flags=p.WORLD_FRAME)
+        p.applyExternalForce(cube_id, -1,
+                             forceObj=3 * normal_direction,
+                             posObj=com_world,
+                             flags=p.WORLD_FRAME)
         current_linear_vel, current_angular_vel = p.getBaseVelocity(cube_id)
         contact_points = p.getContactPoints(bodyA=cube_id, bodyB=plane_id)
 
@@ -127,10 +148,9 @@ def main():
                 plane_id, current_linear_vel_plane, current_angular_vel_plane, contact_points_plane
             )
 
-
-
+        pos, _ = p.getBasePositionAndOrientation(cube_id)
+        positions.append(Vector(pos[0], pos[1], pos[2]))
         if frame % 30 == 0:
-            pos, _ = p.getBasePositionAndOrientation(cube_id)
             max_pen = max((c[8] for c in contact_points), default=0.0)
             #print(f"f, mass=0={frame:4d} z={pos[2]:+.3f} vz={current_linear_vel[2]:+.3f} "
             #      f"n={len(contact_points):2d} pen={max_pen:.4f}")
@@ -141,6 +161,9 @@ def main():
 
     p.stopStateLogging(log_id)
     p.disconnect()
+
+    plot_points(positions)
+
 
 
 if __name__ == "__main__":
