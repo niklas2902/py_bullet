@@ -1,0 +1,67 @@
+<?xml version="1.0"?>
+<robot name="spot">
+  <!--
+    Dynamic spot for PyBullet.
+
+    GEOMETRY:
+    spot.obj and spot_collision.obj are stored in the body frame, so the
+    visual/collision <origin> is zero and the mesh scale is 1. An .obj vertex v
+    is at  R @ v + p  in the world, with (p, R) from p.getBasePositionAndOrientation.
+
+    The meshes were baked from spot_triangulated.obj with
+        v_body = 0.5821 * v_original + (0.000001, 0.006021, -0.109597)
+    i.e. uniformly scaled by 1/1.7179 ~= 0.5821 so the largest extent is 1 m (fits in
+    a unit cube), and shifted so the true volumetric center of mass is at the origin.
+    No rotation was applied (axes as in the source file).
+    The COM was computed via signed-tetrahedron integration (original
+    coordinates: (0.0000, -0.0103, 0.1883)), NOT the bbox center, so the bounding
+    box is not centered on the origin:
+      extents 0.549 x 0.984 x 1.000 m,  min (-0.274, -0.423, -0.499),  max (0.274, 0.561, 0.501)
+    The origin must be the COM: PyBullet reports the COM as the base position.
+
+    MASS: 1 kg (matches a unit cube of unit density).
+    Volume of the baked mesh: 0.1417 m^3.
+
+    INERTIA: True inertia tensor of the spot shape, computed via the same
+    tetrahedron integration (Mirtich 1996), expressed about the COM in the link
+    frame, for mass = 1 kg at the 0.5821 mesh scale.
+
+    Principal moments: (0.031, 0.091, 0.099) kg*m^2
+    Compare unit-cube inertia: 0.167 on the diagonal, zero off-diagonals.
+
+    PyBullet only uses this tensor when loaded with flags=p.URDF_USE_INERTIA_FROM_FILE.
+    With that flag it diagonalizes the tensor and the base frame becomes the
+    principal-axes frame, so getBasePositionAndOrientation would no longer be the
+    mesh frame. scene_creator.py loads without the flag; PyBullet then derives the
+    inertia from the collision shape instead.
+
+    COLLISION: spot_collision.obj - CoACD convex decomposition, 80 hulls,
+    one "o" block per hull (sum of hull volumes = 1.009 x mesh volume).
+  -->
+  <link name="spot">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="1.0"/>
+      <inertia ixx="0.09875" ixy="0" ixz="0"
+               iyy="0.06852" iyz="0.029392"
+               izz="0.053552"/>
+    </inertial>
+
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="spot.obj" scale="1 1 1"/>
+      </geometry>
+      <material name="spot_color">
+        <color rgba="0.85 0.75 0.65 1.0"/>
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="spot_collision.obj" scale="1 1 1"/>
+      </geometry>
+    </collision>
+  </link>
+</robot>

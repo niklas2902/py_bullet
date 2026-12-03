@@ -107,7 +107,7 @@ def main():
     _disable_default_contact_response(plane_id)
 
     p.resetBaseVelocity(cube_id, linearVelocity=[0, 0, 0], angularVelocity=[0, 0, 0])
-    initial_orientation = p.getQuaternionFromEuler([math.pi / 4, 0, 0.0])
+    initial_orientation = p.getQuaternionFromEuler([math.pi /2, 0, 0.0])
     p.resetBasePositionAndOrientation(
         cube_id,
         p.getBasePositionAndOrientation(cube_id)[0],

@@ -14,7 +14,7 @@ from parameters import SceneParameters
 model = make_fast_predictor()
 
 ckpt = torch.load(
-    "final_notebooks/buildup/models/my_notebook res_net_simple_physics_head.pth",
+    "final_notebooks/buildup/models/my_notebook res_net_simple_physics_head_mae.pth",
     weights_only=True,
     map_location=torch.device("cpu"),
 )
@@ -82,7 +82,7 @@ def main():
     _disable_default_contact_response(plane_id)
 
     p.resetBaseVelocity(cube_id, linearVelocity=[0, 0, 0], angularVelocity=[0, 0, 0])
-    initial_orientation = p.getQuaternionFromEuler([math.pi/4, 0, 0])
+    initial_orientation = p.getQuaternionFromEuler([math.pi/2, 0, 0])
     p.resetBasePositionAndOrientation(
         cube_id,
         p.getBasePositionAndOrientation(cube_id)[0],
